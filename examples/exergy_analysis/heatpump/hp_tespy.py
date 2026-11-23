@@ -1,3 +1,5 @@
+import os
+
 from tespy.components import Compressor
 from tespy.components import CycleCloser
 from tespy.components import HeatExchanger
@@ -119,5 +121,5 @@ loss = {"inputs": ["13"], "outputs": ["11"]}
 # [exergy_analysis_flows]
 ean.analyse(E_F=fuel, E_P=product, E_L=loss)
 df_component_results, _, _ = ean.exergy_results()
-ean.export_to_json("examples/exergy_analysis/heatpump/hp_tespy.json")
-df_component_results.to_csv("examples/exergy_analysis/heatpump/hp_components_tespy.csv")
+ean.export_to_json(os.path.join(os.path.dirname(__file__), "hp_tespy.json"))
+df_component_results.to_csv(os.path.join(os.path.dirname(__file__), "hp_components_tespy.csv"))

@@ -1,5 +1,6 @@
 import pathlib
 import runpy
+import shutil
 
 import numpy as np
 import pandas as pd
@@ -58,15 +59,14 @@ def _relative_differences(path1, path2):
 
 @pytest.mark.parametrize("script", examples, ids=lambda script: script.stem)
 def test_tespy_model_execution(script, tmp_path, monkeypatch, values_without_unit):
-    # The scripts write their results to paths relative to the repository root,
-    # so mirror that folder structure inside tmp_path and run from there.
-    relative_dir = script.parent.relative_to(REPO_ROOT)
-    (tmp_path / relative_dir).mkdir(parents=True)
+    # The scripts write their results next to themselves, so run a copy to keep the repository clean.
+    script_copy = tmp_path / script.name
+    shutil.copy(script, script_copy)
     monkeypatch.chdir(tmp_path)
 
-    runpy.run_path(str(script))
+    runpy.run_path(str(script_copy))
 
-    tespy_json = tmp_path / relative_dir / script.with_suffix(".json").name
+    tespy_json = tmp_path / script.with_suffix(".json").name
     assert tespy_json.is_file(), f"Expected the script {script.name} to export its results to {tespy_json.name}."
     assert values_without_unit(_load_json(str(tespy_json))) == []
 

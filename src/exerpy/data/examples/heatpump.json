@@ -1,0 +1,621 @@
+{
+    "components": {
+        "Compressor": {
+            "COMP": {
+                "name": "COMP",
+                "type": "Compressor",
+                "parameters": {
+                    "P": 894.0711992052135,
+                    "P_unit": "kilowatt",
+                    "pr": 41.81818181818182,
+                    "pr_unit": "dimensionless",
+                    "dp": -22.450000000000003,
+                    "dp_unit": "bar",
+                    "eta_s": 0.8,
+                    "eta_s_unit": "dimensionless",
+                    "igva_unit": "degree"
+                }
+            },
+            "FAN": {
+                "name": "FAN",
+                "type": "Compressor",
+                "parameters": {
+                    "P": 705.4128114043522,
+                    "P_unit": "kilowatt",
+                    "pr": 1.0296150049358341,
+                    "pr_unit": "dimensionless",
+                    "dp": -0.030000000000000002,
+                    "dp_unit": "bar",
+                    "eta_s": 0.85,
+                    "eta_s_unit": "dimensionless",
+                    "igva_unit": "degree"
+                }
+            }
+        },
+        "HeatExchanger": {
+            "COND": {
+                "name": "COND",
+                "type": "HeatExchanger",
+                "parameters": {
+                    "Q": -2105.6851641104568,
+                    "Q_unit": "kilowatt",
+                    "UA": 269688.84860438196,
+                    "UA_unit": "watt / kelvin",
+                    "kA": 269688.84860438196,
+                    "kA_unit": "watt / kelvin",
+                    "td_log": 7.807831784692647,
+                    "td_log_unit": "delta_degree_Celsius",
+                    "lmtd": 7.807831784692647,
+                    "lmtd_unit": "delta_degree_Celsius",
+                    "ttd_u": 11.510002464013667,
+                    "ttd_u_unit": "delta_degree_Celsius",
+                    "ttd_l": 5.0,
+                    "ttd_l_unit": "delta_degree_Celsius",
+                    "ttd_min": 5.000000000000114,
+                    "ttd_min_unit": "delta_degree_Celsius",
+                    "pr1": 0.9978260869565218,
+                    "pr1_unit": "dimensionless",
+                    "pr2": 0.9900990099009901,
+                    "pr2_unit": "dimensionless",
+                    "dp1": 0.05,
+                    "dp1_unit": "bar",
+                    "dp2": 0.05,
+                    "dp2_unit": "bar",
+                    "zeta1_d4": 13103.101849011658,
+                    "zeta1_d4_unit": "dimensionless",
+                    "zeta1": 13103.101849011658,
+                    "zeta1_unit": "dimensionless",
+                    "zeta2_d4": 59235.324517765235,
+                    "zeta2_d4_unit": "dimensionless",
+                    "zeta2": 59235.324517765235,
+                    "zeta2_unit": "dimensionless",
+                    "eff_hot": 0.9635522322964031,
+                    "eff_hot_unit": "dimensionless",
+                    "eff_cold": 0.8113761568389141,
+                    "eff_cold_unit": "dimensionless",
+                    "eff_max": 0.9635522322964031,
+                    "eff_max_unit": "dimensionless"
+                }
+            },
+            "EVA": {
+                "name": "EVA",
+                "type": "HeatExchanger",
+                "parameters": {
+                    "Q": -1211.6139649050504,
+                    "Q_unit": "kilowatt",
+                    "UA": 233997.92339252713,
+                    "UA_unit": "watt / kelvin",
+                    "kA": 233997.92339252713,
+                    "kA_unit": "watt / kelvin",
+                    "td_log": 5.177883407420632,
+                    "td_log_unit": "delta_degree_Celsius",
+                    "lmtd": 5.177883407420632,
+                    "lmtd_unit": "delta_degree_Celsius",
+                    "ttd_u": 5.0,
+                    "ttd_u_unit": "delta_degree_Celsius",
+                    "ttd_l": 5.359936598516242,
+                    "ttd_l_unit": "delta_degree_Celsius",
+                    "ttd_min": 4.9999999999998295,
+                    "ttd_min_unit": "delta_degree_Celsius",
+                    "pr1": 0.9712368168744008,
+                    "pr1_unit": "dimensionless",
+                    "pr2": 0.9166666666666666,
+                    "pr2_unit": "dimensionless",
+                    "dp1": 0.03,
+                    "dp1_unit": "bar",
+                    "dp2": 0.05,
+                    "dp2_unit": "bar",
+                    "zeta1_d4": 0.07375179382710807,
+                    "zeta1_d4_unit": "dimensionless",
+                    "zeta1": 0.07375179382710807,
+                    "zeta1_unit": "dimensionless",
+                    "zeta2_d4": 227.81922331968087,
+                    "zeta2_d4_unit": "dimensionless",
+                    "zeta2": 227.81922331968087,
+                    "zeta2_unit": "dimensionless",
+                    "eff_hot": 0.4717968160486314,
+                    "eff_hot_unit": "dimensionless",
+                    "eff_cold": 0.9626483444447087,
+                    "eff_cold_unit": "dimensionless",
+                    "eff_max": 0.9626483444447087,
+                    "eff_max_unit": "dimensionless"
+                }
+            }
+        },
+        "Motor": {
+            "MOT1": {
+                "name": "MOT1",
+                "type": "Motor",
+                "parameters": {
+                    "eta": 0.985,
+                    "eta_unit": "dimensionless",
+                    "delta_power": 10.74232707722555,
+                    "delta_power_unit": "kilowatt"
+                }
+            },
+            "MOT2": {
+                "name": "MOT2",
+                "type": "Motor",
+                "parameters": {
+                    "eta": 0.985,
+                    "eta_unit": "dimensionless",
+                    "delta_power": 13.615297449825565,
+                    "delta_power_unit": "kilowatt"
+                }
+            },
+            "MOT3": {
+                "name": "MOT3",
+                "type": "Motor",
+                "parameters": {
+                    "eta": 0.985,
+                    "eta_unit": "dimensionless",
+                    "delta_power": 0.0009732448436889527,
+                    "delta_power_unit": "kilowatt"
+                }
+            }
+        },
+        "Pump": {
+            "PUMP": {
+                "name": "PUMP",
+                "type": "Pump",
+                "parameters": {
+                    "P": 0.06390974473557436,
+                    "P_unit": "kilowatt",
+                    "pr": 1.01,
+                    "pr_unit": "dimensionless",
+                    "dp": -0.05,
+                    "dp_unit": "bar",
+                    "eta": 0.800000839766816,
+                    "eta_unit": "dimensionless",
+                    "eta_s": 0.8,
+                    "eta_s_unit": "dimensionless",
+                    "frequency_unit": "1 / second",
+                    "head": 0.5213589702675463,
+                    "head_unit": "meter"
+                }
+            }
+        },
+        "Valve": {
+            "VAL": {
+                "name": "VAL",
+                "type": "Valve",
+                "parameters": {
+                    "pr": 0.026143790849673203,
+                    "pr_unit": "dimensionless",
+                    "dp": 22.35,
+                    "dp_unit": "bar",
+                    "zeta_d4": 334364.3454026071,
+                    "zeta_d4_unit": "dimensionless",
+                    "zeta": 334364.3454026071,
+                    "zeta_unit": "dimensionless",
+                    "Kv": 7.6911323209785305,
+                    "Kv_unit": "dimensionless",
+                    "opening_unit": "dimensionless"
+                }
+            }
+        },
+        "CycleCloser": {
+            "cc": {
+                "name": "cc",
+                "type": "CycleCloser",
+                "parameters": {
+                    "mass_deviation": 0.0,
+                    "mass_deviation_unit": "kilogram / second",
+                    "fluid_deviation": 0.0,
+                    "fluid_deviation_unit": "dimensionless"
+                }
+            }
+        },
+        "PowerBus": {
+            "electricity distribution": {
+                "name": "electricity distribution",
+                "type": "PowerBus",
+                "parameters": {}
+            }
+        }
+    },
+    "connections": {
+        "11": {
+            "source_component": "air inlet",
+            "source_connector": 0,
+            "target_component": "FAN",
+            "target_connector": 0,
+            "mass_composition": {
+                "N2": 0.7552,
+                "O2": 0.2314,
+                "Ar": 0.0129,
+                "CO2": 0.0005
+            },
+            "kind": "material",
+            "m": 251.77815825645033,
+            "m_unit": "kilogram / second",
+            "T": 10.0,
+            "T_unit": "degree_Celsius",
+            "p": 1.013,
+            "p_unit": "bar",
+            "h": 283.52506194011784,
+            "h_unit": "kilojoule / kilogram",
+            "s": 6807.108745686481,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 201.966282098919,
+            "v_unit": "m3 / second",
+            "e_T": 0.0,
+            "e_M": 0.0,
+            "e_PH": 0.0,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram"
+        },
+        "12": {
+            "source_component": "FAN",
+            "source_connector": 0,
+            "target_component": "EVA",
+            "target_connector": 0,
+            "mass_composition": {
+                "N2": 0.7552,
+                "O2": 0.2314,
+                "Ar": 0.0129,
+                "CO2": 0.0005
+            },
+            "kind": "material",
+            "m": 251.77815825645033,
+            "m_unit": "kilogram / second",
+            "T": 12.791587887807793,
+            "T_unit": "degree_Celsius",
+            "p": 1.043,
+            "p_unit": "bar",
+            "h": 286.3267855538312,
+            "h_unit": "kilojoule / kilogram",
+            "s": 6808.579556638484,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 198.09345848428833,
+            "v_unit": "m3 / second",
+            "e_T": 13.744834542441367,
+            "e_M": 2371.518658111089,
+            "e_PH": 2385.26349265353,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram"
+        },
+        "13": {
+            "source_component": "EVA",
+            "source_connector": 0,
+            "target_component": "air outlet",
+            "target_connector": 0,
+            "mass_composition": {
+                "N2": 0.7552,
+                "O2": 0.2314,
+                "Ar": 0.0129,
+                "CO2": 0.0005
+            },
+            "kind": "material",
+            "m": 251.77815825645033,
+            "m_unit": "kilogram / second",
+            "T": 8.0,
+            "T_unit": "degree_Celsius",
+            "p": 1.013,
+            "p_unit": "bar",
+            "h": 281.5145573077617,
+            "h_unit": "kilojoule / kilogram",
+            "s": 6799.983057279585,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 200.53689845715374,
+            "v_unit": "m3 / second",
+            "e_T": 7.134040056170534,
+            "e_M": 0.0,
+            "e_PH": 7.134040056170534,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram"
+        },
+        "21": {
+            "source_component": "water inlet",
+            "source_connector": 0,
+            "target_component": "PUMP",
+            "target_connector": 0,
+            "mass_composition": {
+                "water": 1.0
+            },
+            "kind": "material",
+            "m": 10.0,
+            "m_unit": "kilogram / second",
+            "T": 70.0,
+            "T_unit": "degree_Celsius",
+            "p": 5.0,
+            "p_unit": "bar",
+            "h": 293.4485704790148,
+            "h_unit": "kilojoule / kilogram",
+            "s": 954.8526003228961,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 0.010225569891548466,
+            "v_unit": "m3 / second",
+            "e_T": 23341.857781316532,
+            "e_M": 398.78067113442256,
+            "e_PH": 23740.638452450956,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram",
+            "x": 0.0,
+            "x_unit": "dimensionless"
+        },
+        "22": {
+            "source_component": "PUMP",
+            "source_connector": 0,
+            "target_component": "COND",
+            "target_connector": 1,
+            "mass_composition": {
+                "water": 1.0
+            },
+            "kind": "material",
+            "m": 10.0,
+            "m_unit": "kilogram / second",
+            "T": 70.0005495421226,
+            "T_unit": "degree_Celsius",
+            "p": 5.050000000000001,
+            "p_unit": "bar",
+            "h": 293.45496145348835,
+            "h_unit": "kilojoule / kilogram",
+            "s": 954.8563252053698,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 0.01022555010545081,
+            "v_unit": "m3 / second",
+            "e_T": 23342.193525851617,
+            "e_M": 403.7812006004693,
+            "e_PH": 23745.974726452085,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram",
+            "x": 0.0,
+            "x_unit": "dimensionless"
+        },
+        "23": {
+            "source_component": "COND",
+            "source_connector": 1,
+            "target_component": "water outlet",
+            "target_connector": 0,
+            "mass_composition": {
+                "water": 1.0
+            },
+            "kind": "material",
+            "m": 10.0,
+            "m_unit": "kilogram / second",
+            "T": 120.0,
+            "T_unit": "degree_Celsius",
+            "p": 5.0,
+            "p_unit": "bar",
+            "h": 504.023477864534,
+            "h_unit": "kilojoule / kilogram",
+            "s": 1527.6342336393939,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 0.010601558721583155,
+            "v_unit": "m3 / second",
+            "e_T": 71733.64569326938,
+            "e_M": 398.78067113442256,
+            "e_PH": 72132.4263644038,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram",
+            "x": 0.0,
+            "x_unit": "dimensionless"
+        },
+        "30": {
+            "source_component": "COND",
+            "source_connector": 0,
+            "target_component": "cc",
+            "target_connector": 0,
+            "mass_composition": {
+                "R245FA": 1.0
+            },
+            "kind": "material",
+            "m": 11.055393660474959,
+            "m_unit": "kilogram / second",
+            "T": 75.00054954212271,
+            "T_unit": "degree_Celsius",
+            "p": 22.950000000000003,
+            "p_unit": "bar",
+            "h": 302.35117013361645,
+            "h_unit": "kilojoule / kilogram",
+            "s": 1325.1269143849513,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 0.009227390086608276,
+            "v_unit": "m3 / second",
+            "e_T": 8963.145032747198,
+            "e_M": 1588.2833150007837,
+            "e_PH": 10551.42834774798,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram",
+            "x": 0.0,
+            "x_unit": "dimensionless"
+        },
+        "31": {
+            "source_component": "cc",
+            "source_connector": 0,
+            "target_component": "VAL",
+            "target_connector": 0,
+            "mass_composition": {
+                "R245FA": 1.0
+            },
+            "kind": "material",
+            "m": 11.055393660474959,
+            "m_unit": "kilogram / second",
+            "T": 75.00054954212271,
+            "T_unit": "degree_Celsius",
+            "p": 22.950000000000003,
+            "p_unit": "bar",
+            "h": 302.35117013361645,
+            "h_unit": "kilojoule / kilogram",
+            "s": 1325.1269143849513,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 0.009227390086608276,
+            "v_unit": "m3 / second",
+            "e_T": 8963.145032747198,
+            "e_M": 1588.2833150007837,
+            "e_PH": 10551.42834774798,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram",
+            "x": 0.0,
+            "x_unit": "dimensionless"
+        },
+        "32": {
+            "source_component": "VAL",
+            "source_connector": 0,
+            "target_component": "EVA",
+            "target_connector": 1,
+            "mass_composition": {
+                "R245FA": 1.0
+            },
+            "kind": "material",
+            "m": 11.055393660474959,
+            "m_unit": "kilogram / second",
+            "T": 2.640063401483758,
+            "T_unit": "degree_Celsius",
+            "p": 0.6,
+            "p_unit": "bar",
+            "h": 302.35117013361645,
+            "h_unit": "kilojoule / kilogram",
+            "s": 1371.321687527822,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 1.4826155702196617,
+            "v_unit": "m3 / second",
+            "e_T": 2886.6127147876978,
+            "e_M": -5415.2343824435375,
+            "e_PH": -2528.6216676558397,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram",
+            "x": 0.48323308442312385,
+            "x_unit": "dimensionless"
+        },
+        "33": {
+            "source_component": "EVA",
+            "source_connector": 1,
+            "target_component": "COMP",
+            "target_connector": 0,
+            "mass_composition": {
+                "R245FA": 1.0
+            },
+            "kind": "material",
+            "m": 11.055393660474959,
+            "m_unit": "kilogram / second",
+            "T": 7.791587887807964,
+            "T_unit": "degree_Celsius",
+            "p": 0.55,
+            "p_unit": "bar",
+            "h": 411.94599797199396,
+            "h_unit": "kilojoule / kilogram",
+            "s": 1773.8071925948288,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 3.415682169824851,
+            "v_unit": "m3 / second",
+            "e_T": 7.33760954479726,
+            "e_M": -6904.9021985461295,
+            "e_PH": -6897.564589001332,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram",
+            "x": 1.0,
+            "x_unit": "dimensionless"
+        },
+        "34": {
+            "source_component": "COMP",
+            "source_connector": 0,
+            "target_component": "COND",
+            "target_connector": 0,
+            "mass_composition": {
+                "R245FA": 1.0
+            },
+            "kind": "material",
+            "m": 11.055393660474959,
+            "m_unit": "kilogram / second",
+            "T": 131.51000246401526,
+            "T_unit": "degree_Celsius",
+            "p": 23.0,
+            "p_unit": "bar",
+            "h": 492.8179439798218,
+            "h_unit": "kilojoule / kilogram",
+            "s": 1814.0006993565821,
+            "s_unit": "joule / kelvin / kilogram",
+            "v": 0.07593766469083443,
+            "v_unit": "m3 / second",
+            "e_T": 61001.69400419743,
+            "e_M": 1591.8959750386346,
+            "e_PH": 62593.589979236065,
+            "e_T_unit": "joule / kilogram",
+            "e_M_unit": "joule / kilogram",
+            "e_PH_unit": "joule / kilogram",
+            "x": 1.0,
+            "x_unit": "dimensionless"
+        },
+        "E1": {
+            "source_component": "electricity distribution",
+            "source_connector": 0,
+            "target_component": "MOT1",
+            "target_connector": 0,
+            "kind": "power",
+            "energy_flow": 716.1551384817056,
+            "energy_flow_unit": "kilowatt"
+        },
+        "E2": {
+            "source_component": "electricity distribution",
+            "source_connector": 1,
+            "target_component": "MOT2",
+            "target_connector": 0,
+            "kind": "power",
+            "energy_flow": 907.686496655039,
+            "energy_flow_unit": "kilowatt"
+        },
+        "E3": {
+            "source_component": "electricity distribution",
+            "source_connector": 2,
+            "target_component": "MOT3",
+            "target_connector": 0,
+            "kind": "power",
+            "energy_flow": 0.06488298957926329,
+            "energy_flow_unit": "kilowatt"
+        },
+        "e1": {
+            "source_component": "grid",
+            "source_connector": 999,
+            "target_component": "electricity distribution",
+            "target_connector": 0,
+            "kind": "power",
+            "energy_flow": 1623.9065181263356,
+            "energy_flow_unit": "kilowatt"
+        },
+        "e3": {
+            "source_component": "MOT3",
+            "source_connector": 0,
+            "target_component": "PUMP",
+            "target_connector": 1,
+            "kind": "power",
+            "energy_flow": 0.06390974473557434,
+            "energy_flow_unit": "kilowatt"
+        },
+        "e5": {
+            "source_component": "MOT1",
+            "source_connector": 0,
+            "target_component": "FAN",
+            "target_connector": 1,
+            "kind": "power",
+            "energy_flow": 705.4128114044802,
+            "energy_flow_unit": "kilowatt"
+        },
+        "e7": {
+            "source_component": "MOT2",
+            "source_connector": 0,
+            "target_component": "COMP",
+            "target_connector": 1,
+            "kind": "power",
+            "energy_flow": 894.0711992052135,
+            "energy_flow_unit": "kilowatt"
+        }
+    },
+    "ambient_conditions": {
+        "Tamb": 283.15,
+        "Tamb_unit": "K",
+        "pamb": 101300,
+        "pamb_unit": "Pa"
+    }
+}

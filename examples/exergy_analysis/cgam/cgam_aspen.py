@@ -21,5 +21,5 @@ loss = {"inputs": ["7"], "outputs": []}
 
 ean.analyse(E_F=fuel, E_P=product, E_L=loss)
 df_component_results, _, _ = ean.exergy_results()
-ean.export_to_json("examples/exergy_analysis/cgam/cgam_aspen.json")
-df_component_results.to_csv("examples/exergy_analysis/cgam/cgam_components_aspen.csv")
+ean.export_to_json(os.path.join(os.path.dirname(__file__), "cgam_aspen.json"))
+df_component_results.to_csv(os.path.join(os.path.dirname(__file__), "cgam_components_aspen.csv"))

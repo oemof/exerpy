@@ -1,3 +1,5 @@
+import os
+
 from CoolProp.CoolProp import PropsSI as CPSI
 from tespy.components import Compressor
 from tespy.components import DiabaticCombustionChamber
@@ -123,5 +125,5 @@ loss = {"inputs": ["7"], "outputs": []}
 # [exergy_analysis_flows]
 ean.analyse(E_F=fuel, E_P=product, E_L=loss)
 df_component_results, _, _ = ean.exergy_results()
-ean.export_to_json("examples/exergy_analysis/cgam/cgam_tespy.json")
-df_component_results.to_csv("examples/exergy_analysis/cgam/cgam_components_tespy.csv")
+ean.export_to_json(os.path.join(os.path.dirname(__file__), "cgam_tespy.json"))
+df_component_results.to_csv(os.path.join(os.path.dirname(__file__), "cgam_components_tespy.csv"))

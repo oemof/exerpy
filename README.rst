@@ -65,62 +65,54 @@ For complete installation instructions, see the `installation guide <https://exe
 Quick Start Example
 ===================
 
-Here are simple examples of how to perform an exergy analysis using ExerPy:
+The following examples show the basic workflow. For detailed tutorials and further examples, see the
+`example applications <https://exerpy.readthedocs.io/en/latest/examples.html>`__.
 
-Custom JSON
------------
+Heat pump from JSON
+-------------------
+
+ExerPy includes the results of the TESPy model of the `heat pump example
+<https://exerpy.readthedocs.io/en/latest/examples/exergy_analysis/heatpump.html>`__ as a JSON file.
+The following code loads them, defines fuel, product and loss through the connections that cross the
+system boundary, and runs the analysis:
+
+.. code:: python
+
+    import os
+
+    from exerpy import ExergyAnalysis
+    from exerpy import __datapath__
+
+    model_path = os.path.join(__datapath__, "examples", "heatpump.json")
+
+    ean = ExergyAnalysis.from_json(model_path)
+
+    fuel = {"inputs": ["e1"], "outputs": []}
+    product = {"inputs": ["23"], "outputs": ["21"]}
+    loss = {"inputs": ["13"], "outputs": ["11"]}
+
+    ean.analyse(E_F=fuel, E_P=product, E_L=loss)
+    ean.exergy_results()
+
+Models from simulation software
+-------------------------------
+
+Models from TESPy, Aspen Plus and Ebsilon Professional are read directly from the simulation files
+(Aspen Plus and Ebsilon Professional need a local installation on Windows), and the analysis then
+continues as above:
 
 .. code:: python
 
     from exerpy import ExergyAnalysis
 
-    model_path = 'my_model.json'
+    # TESPy: network export (JSON) or tespy Network object, ambient state in K and Pa
+    ean = ExergyAnalysis.from_tespy("my_model.json", Tamb=288.15, pamb=101300)
 
-    ean = ExergyAnalysis.from_json(model_path, chemExLib='Ahrendts')
+    # Aspen Plus: backup file
+    ean = ExergyAnalysis.from_aspen("my_model.bkp")
 
-    fuel = {"inputs": ['Fuel'], "outputs": []}
-    product = {"inputs": ['Power'], "outputs": []}
-
-    ean.analyse(E_F=fuel, E_P=product)
-    ean.exergy_results()
-
-Exported TESPy model
---------------------
-
-.. code:: python
-
-    from exerpy import ExergyAnalysis
-
-    model_path = 'tespy_model_export.json'
-
-    ean = ExergyAnalysis.from_tespy(model_path, chemExLib='Ahrendts')
-
-    fuel = {"inputs": ['Fuel'], "outputs": []}
-    product = {"inputs": ['Power'], "outputs": []}
-
-    ean.analyse(E_F=fuel, E_P=product)
-    ean.exergy_results()
-
-You can also pass a TESPy network object instead.
-
-Ebsilon model
--------------
-
-.. code:: python
-
-    from exerpy import ExergyAnalysis
-
-    model_path = 'my_model.ebs'
-
-    ean = ExergyAnalysis.from_ebsilon(model_path, chemExLib='Ahrendts')
-
-    fuel = {"inputs": ['Fuel'], "outputs": []}
-    product = {"inputs": ['Power'], "outputs": []}
-
-    ean.analyse(E_F=fuel, E_P=product)
-    ean.exergy_results()
-
-For more detailed tutorials and examples, see the `example applications <https://exerpy.readthedocs.io/en/latest/examples.html>`__.
+    # Ebsilon Professional: model file
+    ean = ExergyAnalysis.from_ebsilon("my_model.ebs")
 
 ************
 Contributing

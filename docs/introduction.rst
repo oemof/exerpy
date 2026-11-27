@@ -127,6 +127,14 @@ Ebsilon model
 
 For more detailed tutorials and examples, see :ref:`Example applications <examples_label>`.
 
+************
+Contributing
+************
+
+Contributions are welcome, from bug reports and feature requests to code and documentation. The
+:ref:`contribution guide <exerpy_development_what_label>` explains how to report issues, ask
+questions and contribute to the development.
+
 ********
 Citation
 ********

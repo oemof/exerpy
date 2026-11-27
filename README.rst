@@ -122,6 +122,14 @@ Ebsilon model
 
 For more detailed tutorials and examples, see the `example applications <https://exerpy.readthedocs.io/en/latest/examples.html>`__.
 
+************
+Contributing
+************
+
+Contributions are welcome, from bug reports and feature requests to code and documentation. The
+`contribution guide <https://exerpy.readthedocs.io/en/latest/contribute.html>`__ explains how to
+report issues, ask questions and contribute to the development.
+
 ********
 Citation
 ********

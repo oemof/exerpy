@@ -11,7 +11,7 @@ ExerPy is developed as an open and free-to-use library by
 `Sergio Tomasinelli, MSc. <https://github.com/sertomas>`__ at the
 `Chair of Energy Engineering and Climate Protection <https://www.tu.berlin/en/energietechnik>`__,
 Institute of Energy Engineering, Technische Universität Berlin.
-The project was conceived and is supervised by Prof. Dr.-Ing. Fontina Petrakopoulou.
+The project was conceived and is directed by Prof. Dr.-Ing. Fontina Petrakopoulou.
 The goal is to make the project widely accessible and to establish it as a community-driven
 initiative in the future, in which users can request special components, flexible
 implementations of characteristics or custom equations — basically, whatever they

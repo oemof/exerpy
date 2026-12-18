@@ -22,6 +22,16 @@ CombustionChamber
     :show-inheritance:
 
 
+************
+Electrolyser
+************
+
+.. automodule:: exerpy.components.electrochemistry.electrolyser
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
+
 *************
 HeatExchanger
 *************

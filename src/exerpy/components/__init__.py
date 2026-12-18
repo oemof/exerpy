@@ -1,4 +1,5 @@
 from .combustion.base import CombustionChamber
+from .electrochemistry.electrolyser import Electrolyser
 from .heat_exchanger.base import HeatExchanger
 from .heat_exchanger.simple import SimpleHeatExchanger
 from .heat_exchanger.steam_generator import SteamGenerator

@@ -12,7 +12,23 @@ from exerpy.units import convert
 from exerpy.units import convert_to_SI
 
 from .aspen_config import connector_mappings
+from .aspen_config import electrolyser_block_types
 from .aspen_config import grouped_components
+
+# Aspen component IDs of the species of the electrolysis of water
+WATER_SPLITTING_SPECIES = {"H2O": ("H2O", "WATER"), "H2": ("H2", "HYDROGEN"), "O2": ("O2", "OXYGEN")}
+
+# Tree nodes the parser reads or changes to make the model report the exergy it needs
+REPORT_PROP_SETS = r"\Data\Setup\Main\Input\PROPERTIES"
+PROP_SETS = r"\Data\Properties\Prop-Sets"
+USER_PROPERTIES = r"\Data\Properties\Advanced\User-Property"
+# Index of the linker options in the run settings of the Aspen engine
+LINKER_OPTIONS = 9
+
+
+def _magnitude(value):
+    """Absolute value of a result, None if Aspen has none."""
+    return None if value is None else abs(value)
 
 
 class AspenModelParser:
@@ -45,6 +61,8 @@ class AspenModelParser:
             "RStoic": self.assign_combustion_chamber_connectors,
             "FSplit": self.assign_splitter_connectors,
             "Turbine": self.assign_turbine_connectors,
+            "Flash2": self.assign_flash_connectors,
+            "Electrolyser": self.assign_electrolyser_connectors,
         }
 
     def initialize_model(self):
@@ -68,6 +86,7 @@ class AspenModelParser:
         Parses the components and connections from the Aspen model.
         """
         try:
+            self.prepare_model()
             self.set_ambient_conditions()
 
             # Parse Tamb and pamb
@@ -78,6 +97,7 @@ class AspenModelParser:
 
             # Parse blocks (components)
             self.parse_blocks()
+            self.add_missing_shaft_power()
             self.orient_consumer_power()
 
             if self.split_physical_exergy:
@@ -86,6 +106,95 @@ class AspenModelParser:
         except Exception as e:
             logger.error(f"Error while parsing the model: {e}")
             raise
+
+    def prepare_model(self):
+        """
+        Makes the model report the exergy ExerPy reads and runs it again if anything changed. The changes exist in
+        memory only; the model file stays unchanged.
+
+        - User properties are removed, with the prop-sets that use them. They are Fortran routines that run only
+          where the routines and a compiler are installed, and ExerPy computes the exergy itself.
+        - A linker option to a file that does not exist is cleared, since the run fails on it.
+        - The stream report gets the built-in property EXERGYMS, the physical exergy per kg, if it lacks it.
+        """
+        tree = self.aspen.Tree
+        prop_sets = tree.FindNode(PROP_SETS)
+        report = tree.FindNode(REPORT_PROP_SETS)
+        changed = False
+
+        user_props = tree.FindNode(USER_PROPERTIES)
+        user_names = [element.Name for element in user_props.Elements] if user_props is not None else []
+        if user_names:
+            using = [name for name in self.prop_set_names() if set(self.prop_set_properties(name)) & set(user_names)]
+            logger.warning(
+                f"The model defines the user properties {', '.join(user_names)}. ExerPy computes the exergy itself, "
+                f"so they are removed for the analysis, with the prop-sets {', '.join(using) or 'none'} that use "
+                "them. The model file stays unchanged."
+            )
+            if report is not None:
+                for row in reversed(range(report.Elements.RowCount(0))):
+                    if report.Elements.Item(row).Value in using:
+                        report.Elements.RemoveRow(0, row)
+            for name in using:
+                prop_sets.Elements.Remove(name)
+            for name in user_names:
+                user_props.Elements.Remove(name)
+            changed = True
+
+        linker = self.aspen.Engine.EngineFilesSettings(LINKER_OPTIONS)
+        if isinstance(linker, str) and linker and not os.path.exists(linker):
+            logger.warning(
+                f"The linker options of the model point to {linker}, which does not exist, so they are cleared."
+            )
+            self.aspen.Engine.SetEngineFilesSettings(LINKER_OPTIONS, "")
+            changed = True
+
+        reported = [element.Value for element in report.Elements] if report is not None else []
+        if not any("EXERGYMS" in self.prop_set_properties(name) for name in reported):
+            if report is None:
+                logger.warning("The model has no stream report to add the exergy EXERGYMS to.")
+            else:
+                prop_set = self.free_names(prop_sets, "EXPYEX", 1)[0]
+                prop_sets.Elements.Add(prop_set)
+                units = tree.FindNode(rf"{PROP_SETS}\{prop_set}\Input\UNITS")
+                units.Elements.InsertRow(0, 0)
+                units.Elements.SetLabel(0, 0, False, "EXERGYMS")
+                report.Elements.InsertRow(0, len(reported))
+                report.Elements.Item(len(reported)).Value = prop_set
+                logger.info(f"Added the prop-set {prop_set} with EXERGYMS to the stream report.")
+                changed = True
+
+        if changed:
+            self.run_engine()
+            if not self.has_exergy_results():
+                raise RuntimeError(
+                    "Aspen Plus returned no exergy for the streams. Open the model in Aspen Plus, run it and check the "
+                    "Control Panel for errors, e.g. user routines that need a compiler or a linker file."
+                )
+
+    def has_exergy_results(self):
+        """True if Aspen reports the exergy EXERGYMS of at least one stream."""
+        streams = self.aspen.Tree.FindNode(r"\Data\Streams")
+        for stream in streams.Elements if streams is not None else []:
+            node = self.aspen.Tree.FindNode(rf"\Data\Streams\{stream.Name}\Output\STRM_UPP\EXERGYMS\MIXED\TOTAL")
+            if node is not None and node.Value is not None:
+                return True
+        return False
+
+    def prop_set_names(self):
+        """IDs of the prop-sets of the model."""
+        node = self.aspen.Tree.FindNode(PROP_SETS)
+        return [element.Name for element in node.Elements] if node is not None else []
+
+    def prop_set_properties(self, prop_set):
+        """Properties of a prop-set, empty if the model has no such prop-set."""
+        node = self.aspen.Tree.FindNode(rf"{PROP_SETS}\{prop_set}\Input\UNITS")
+        return [element.Name for element in node.Elements] if node is not None else []
+
+    def run_engine(self):
+        """Runs the model without dialogs. Aspen raises no error if the run fails, so callers check the results."""
+        self.aspen.SuppressDialogs = 1
+        self.aspen.Engine.Run2()
 
     def parse_streams(self):
         """
@@ -123,23 +232,22 @@ class AspenModelParser:
                 power_node = self.aspen.Tree.FindNode(rf"\Data\Streams\{stream_name}\Output\POWER_OUT")
                 if power_node is not None:
                     raw_power = power_node.Value
-                    connection_data["energy_flow"] = convert_to_SI("energy_flow", abs(raw_power), power_node.UnitString)
+                    connection_data["energy_flow"] = convert_to_SI(
+                        "energy_flow", _magnitude(raw_power), power_node.UnitString
+                    )
                     # Store the sign of the raw Aspen value for direction determination
                     # in custom connector assignment functions (e.g., Turbine)
-                    connection_data["_aspen_power_sign"] = 1 if raw_power >= 0 else -1
+                    connection_data["_aspen_power_sign"] = -1 if raw_power is not None and raw_power < 0 else 1
                 else:
                     connection_data["energy_flow"] = None
             elif self.aspen.Tree.FindNode(rf"\Data\Streams\{stream_name}\Input\HEAT") is not None:
                 connection_data["kind"] = "heat"
-                connection_data["energy_flow"] = (
-                    convert_to_SI(
-                        "energy_flow",
-                        abs(self.aspen.Tree.FindNode(rf"\Data\Streams\{stream_name}\Output\QCALC").Value),
-                        self.aspen.Tree.FindNode(rf"\Data\Streams\{stream_name}\Output\QCALC").UnitString,
-                    )
-                    if self.aspen.Tree.FindNode(rf"\Data\Streams\{stream_name}\Output\QCALC") is not None
-                    else None
-                )
+                duty = self.aspen.Tree.FindNode(rf"\Data\Streams\{stream_name}\Output\QCALC")
+                if duty is not None and duty.Value is not None:
+                    connection_data["energy_flow"] = convert_to_SI("energy_flow", abs(duty.Value), duty.UnitString)
+                else:
+                    logger.warning(f"Heat stream {stream_name} has no result. Run the model in Aspen and save it.")
+                    connection_data["energy_flow"] = None
 
             # MATERIAL STREAMS
             else:
@@ -235,7 +343,7 @@ class AspenModelParser:
                         "energy_flow": (
                             convert_to_SI(
                                 "energy_flow",
-                                abs(
+                                _magnitude(
                                     self.aspen.Tree.FindNode(
                                         rf"\Data\Streams\{stream_name}\Output\HMX_FLOW\MIXED"
                                     ).Value
@@ -321,15 +429,20 @@ class AspenModelParser:
             return
         try:
             analyses = self.add_ambient_temperature_analyses(streams)
-            self.aspen.SuppressDialogs = 1
-            self.aspen.Engine.Run2()
+            self.run_engine()
         except Exception as e:
             logger.warning(f"The physical exergy of the streams could not be split: {e}")
             return
 
-        for stream, (analysis, rows) in analyses.items():
+        states = {stream: self.analysis_states(analysis, stream, rows) for stream, (analysis, rows) in analyses.items()}
+        if all(state[0][1] is None for state in states.values()):
+            logger.warning(
+                "The physical exergy of the streams could not be split: Aspen Plus returned no results for the property "
+                "analyses. Open the model in Aspen Plus, run it and check the Control Panel for errors."
+            )
+            return
+        for stream, ((T_A, h_A, s_A), *own_state) in states.items():
             conn = self.connections_data[stream]
-            (T_A, h_A, s_A), *own_state = self.analysis_states(analysis, stream, rows)
             if None in (conn["h"], conn["s"], h_A, s_A):
                 logger.warning(f"No thermal and mechanical exergy for stream {stream}.")
                 continue
@@ -493,7 +606,7 @@ class AspenModelParser:
                 "P": (
                     convert_to_SI(
                         "P",
-                        abs(self.aspen.Tree.FindNode(rf"\Data\Blocks\{block_name}\Output\BRAKE_POWER").Value),
+                        _magnitude(self.aspen.Tree.FindNode(rf"\Data\Blocks\{block_name}\Output\BRAKE_POWER").Value),
                         self.aspen.Tree.FindNode(rf"\Data\Blocks\{block_name}\Output\BRAKE_POWER").UnitString,
                     )
                     if self.aspen.Tree.FindNode(rf"\Data\Blocks\{block_name}\Output\BRAKE_POWER") is not None
@@ -508,6 +621,9 @@ class AspenModelParser:
                     component_data["type"] = "Compressor"
                 elif model_type == "TURBINE":
                     component_data["type"] = "Turbine"
+
+            if component_type in electrolyser_block_types and self.splits_water(block_name):
+                component_data["type"] = "Electrolyser"
 
             # Handle Generators & Motors (if not in a Pump) as multiplier blocks
             if component_type == "Mult":
@@ -536,16 +652,17 @@ class AspenModelParser:
             # Create a connection for the heat flows of the SimpleHeatExchanger blocks
             if component_type == "Heater":
                 heat_connection_name = f"{block_name}_HEAT"
+                # Connector 1 (0 is the fluid); the heat enters the block where it takes heat in.
+                Q = component_data["Q"]
+                takes_in = Q is not None and Q > 0
                 heat_connection_data = {
                     "name": heat_connection_name,
                     "kind": "heat",
-                    "source_component": block_name,
-                    "source_connector": 1,  # 00 is reserved for the fluid streams
-                    "target_component": None,  # Heat assumed to leave the system (not relevant for exergy analysis)
-                    "target_connector": None,  # Heat assumed to leave the system (not relevant for exergy analysis)
-                    "energy_flow": abs(
-                        component_data["Q"]
-                    ),  # the user defines in the balances if the heat flow is positive or negative
+                    "source_component": None if takes_in else block_name,
+                    "source_connector": None if takes_in else 1,
+                    "target_component": block_name if takes_in else None,
+                    "target_connector": 1 if takes_in else None,
+                    "energy_flow": None if Q is None else abs(Q),
                     "energy_flow_unit": SI_UNITS["energy_flow"],
                 }
 
@@ -560,7 +677,7 @@ class AspenModelParser:
                 motor_name = f"{block_name}-MOTOR"
                 elec_power_node = self.aspen.Tree.FindNode(rf"\Data\Blocks\{block_name}\Output\ELEC_POWER")
                 elec_power = (
-                    abs(
+                    _magnitude(
                         convert_to_SI(
                             "P",
                             elec_power_node.Value,
@@ -572,7 +689,7 @@ class AspenModelParser:
                 )
                 brake_power_node = self.aspen.Tree.FindNode(rf"\Data\Blocks\{block_name}\Output\BRAKE_POWER")
                 brake_power = (
-                    abs(
+                    _magnitude(
                         convert_to_SI(
                             "P",
                             brake_power_node.Value,
@@ -644,6 +761,66 @@ class AspenModelParser:
 
             # Assign connectors
             self.assign_connectors(component_data, block_name)
+
+    def splits_water(self, block_name):
+        """
+        True if the material streams of a block show the electrolysis of water.
+
+        The block consumes water and releases hydrogen and oxygen, judged from the molar flows of its
+        inlets and outlets. A combustion consumes oxygen and a reformer releases no oxygen, so neither
+        passes.
+        """
+        streams = [
+            conn
+            for conn in self.connections_data.values()
+            if conn.get("kind") == "material"
+            and block_name in (conn.get("source_component"), conn.get("target_component"))
+        ]
+        if not streams or any(conn.get("n") is None for conn in streams):
+            return False
+        change = dict.fromkeys(WATER_SPLITTING_SPECIES, 0.0)
+        for conn in streams:
+            sign = 1 if conn.get("source_component") == block_name else -1
+            for fluid, fraction in (conn.get("molar_composition") or {}).items():
+                for species, ids in WATER_SPLITTING_SPECIES.items():
+                    if fluid.upper() in ids:
+                        change[species] += sign * conn["n"] * fraction
+        tolerance = 1e-9 * max(conn["n"] for conn in streams)
+        return change["H2O"] < -tolerance and change["H2"] > tolerance and change["O2"] > tolerance
+
+    def add_missing_shaft_power(self):
+        """
+        Adds a power stream to a compressor or turbine that has no work stream in Aspen.
+
+        Its power is the brake power of the block. A compressor takes it in on connector 1, a turbine
+        releases it on connector 1. Without it the machine would have no power to put in the exergy
+        balance of the system.
+        """
+        for group, end in (("Compressor", "target"), ("Turbine", "source")):
+            for name, data in self.components_data.get(group, {}).items():
+                has_power = any(
+                    conn.get("kind") == "power" and name in (conn.get("source_component"), conn.get("target_component"))
+                    for conn in self.connections_data.values()
+                )
+                if has_power:
+                    continue
+                if data.get("P") is None:
+                    logger.warning(f"{group} {name} has neither a work stream nor a brake power.")
+                    continue
+                stream = f"{name}_POWER"
+                self.connections_data[stream] = {
+                    "name": stream,
+                    "kind": "power",
+                    "source_component": None,
+                    "source_connector": None,
+                    "target_component": None,
+                    "target_connector": None,
+                    f"{end}_component": name,
+                    f"{end}_connector": 1,
+                    "energy_flow": data["P"],
+                    "energy_flow_unit": SI_UNITS["energy_flow"],
+                }
+                logger.info(f"{group} {name} has no work stream; added {stream} with its brake power.")
 
     def orient_consumer_power(self):
         """
@@ -728,7 +905,7 @@ class AspenModelParser:
         if stream_name not in self.connections_data:
             logger.warning(f"The work stream {stream_name} at the {port} port of block {block_name} is unknown")
             return None
-        return abs(self.connections_data[stream_name]["energy_flow"])
+        return _magnitude(self.connections_data[stream_name]["energy_flow"])
 
     def assign_connectors(self, component_data, block_name):
         """
@@ -966,6 +1143,159 @@ class AspenModelParser:
                 f"this heat {effect}."
             )
 
+    @staticmethod
+    def port_streams(block_name, aspen, connections_data):
+        """Port label and name of each parsed stream at the ports of a block, in port order."""
+        ports = aspen.Tree.FindNode(rf"\Data\Blocks\{block_name}\Ports")
+        if ports is None:
+            logger.warning(f"No Ports node found for block: {block_name}")
+            return []
+        found = []
+        for port in ports.Elements:
+            node = aspen.Tree.FindNode(rf"\Data\Blocks\{block_name}\Ports\{port.Name}")
+            if node is not None:
+                found.extend((port.Name, element.Name) for element in node.Elements if element.Name in connections_data)
+        return found
+
+    def assign_flash_connectors(self, block_name, aspen, connections_data):
+        """
+        Assign connectors for a flash with a vapour and a liquid outlet (Flash2).
+
+        The feeds enter on connectors 0, 1, ... in port order, the vapour leaves on connector 0 and the liquid
+        on connector 1. The flash tank is adiabatic, so a heat stream or a heat duty of the block gives a
+        warning: the exergy of that heat is missing from its balance.
+        """
+        feeds = 0
+        for port, name in self.port_streams(block_name, aspen, connections_data):
+            conn = connections_data[name]
+            if conn.get("kind", "material") != "material":
+                logger.warning(f"Flash2 block {block_name}: the {conn['kind']} stream {name} is not supported.")
+            elif port == "F(IN)" and conn.get("target_component") == block_name:
+                conn["target_connector"] = feeds
+                feeds += 1
+            elif port in ("V(OUT)", "L(OUT)") and conn.get("source_component") == block_name:
+                conn["source_connector"] = 0 if port == "V(OUT)" else 1
+            else:
+                logger.warning(f"Flash2 block {block_name}: the stream {name} at port {port} is not supported.")
+
+        duty = aspen.Tree.FindNode(rf"\Data\Blocks\{block_name}\Output\QCALC")
+        if duty is not None and duty.Value:
+            Q = convert_to_SI("Q", duty.Value, duty.UnitString)
+            logger.warning(
+                f"Flash2 block {block_name} has a heat duty of {Q / 1e3:.1f} kW, but the flash tank is adiabatic: "
+                f"the exergy of this heat is missing from its balance."
+            )
+
+    def assign_electrolyser_connectors(self, block_name, aspen, connections_data):
+        """
+        Assign connectors for an electrolyser, modelled as a reactor or as a hierarchy block.
+
+        The material inlets and outlets take the connectors 0, 1, ... in port order. Aspen has no port
+        for the electric power of an electrochemical reaction, so the power reaches the model as a heat
+        duty. A heat stream that brings energy into the block is therefore taken as its electric power and
+        enters on the next free inlet connector. This holds for an adiabatic cell, e.g. a stack at the
+        thermoneutral voltage, where the electric power covers the whole rise of enthalpy of the streams.
+        A heat stream that takes energy out of the block stays heat and leaves on the next free outlet
+        connector.
+        """
+        inlets, outlets, energy = [], [], []
+        for _, name in self.port_streams(block_name, aspen, connections_data):
+            conn = connections_data[name]
+            if conn.get("kind", "material") != "material":
+                energy.append(name)
+            elif conn.get("target_component") == block_name:
+                inlets.append(name)
+            else:
+                outlets.append(name)
+        for idx, name in enumerate(inlets):
+            connections_data[name]["target_connector"] = idx
+        for idx, name in enumerate(outlets):
+            connections_data[name]["source_connector"] = idx
+
+        n_in, n_out = len(inlets), len(outlets)
+        # A work stream into the block is its electric power; heat streams then stay heat.
+        has_power = any(
+            connections_data[name].get("kind") == "power"
+            and connections_data[name].get("target_component") == block_name
+            for name in energy
+        )
+        for name in energy:
+            conn = connections_data[name]
+            from_block = conn.get("source_component") == block_name
+            other, other_connector = (
+                (conn.get("target_component"), conn.get("target_connector"))
+                if from_block
+                else (conn.get("source_component"), conn.get("source_connector"))
+            )
+            if conn["kind"] == "heat":
+                # A heat stream carries energy from its source to its target where its duty is positive.
+                duty = aspen.Tree.FindNode(rf"\Data\Streams\{name}\Output\QCALC")
+                value = duty.Value if duty is not None else None
+                enters = value is not None and value != 0 and (value < 0) == from_block
+            else:
+                enters = not from_block
+            if enters:
+                if conn["kind"] == "heat" and not has_power:
+                    conn["kind"] = "power"
+                    logger.warning(
+                        f"Electrolyser {block_name} has no work stream, so the heat stream {name} "
+                        f"({conn['energy_flow'] / 1e6:.3f} MW) is taken as its electric power. This holds only for a "
+                        "stack that exchanges no heat, e.g. at the thermoneutral voltage. Connect a work stream with "
+                        "the electric power to the block to analyse other operating points."
+                    )
+                conn.update(
+                    source_component=other,
+                    source_connector=other_connector,
+                    target_component=block_name,
+                    target_connector=n_in,
+                )
+                n_in += 1
+            else:
+                conn.update(
+                    source_component=block_name,
+                    source_connector=n_out,
+                    target_component=other,
+                    target_connector=other_connector,
+                )
+                n_out += 1
+        if n_in == len(inlets):
+            logger.warning(f"Electrolyser {block_name} has no stream that supplies its electric power.")
+        self.check_electrolyser_energy_balance(block_name, inlets + outlets + energy, connections_data)
+
+    @staticmethod
+    def check_electrolyser_energy_balance(block_name, names, connections_data):
+        """
+        Warn if the energy balance of an electrolyser leaves energy that no stream carries.
+
+        Aspen gives the enthalpy of a stream including its enthalpy of formation, so the enthalpy the material
+        streams gain equals the power and heat supplied. A difference is heat the model loses or takes in without a
+        heat stream, e.g. a heat loss of the stack.
+        """
+        conns = [connections_data[name] for name in names]
+        materials = [c for c in conns if c.get("kind", "material") == "material"]
+        energy = [c for c in conns if c.get("kind") in ("power", "heat")]
+        if any(c.get("m") is None or c.get("h") is None for c in materials) or any(
+            c.get("energy_flow") is None for c in energy
+        ):
+            return
+
+        def side(c):
+            return 1 if c.get("target_component") == block_name else -1
+
+        rise = -sum(side(c) * c["m"] * c["h"] for c in materials)
+        supplied = sum(side(c) * c["energy_flow"] for c in energy)
+        gap = supplied - rise
+        if abs(gap) > 1e-3 * max(abs(supplied), abs(rise)):
+            way = (
+                "leave as heat that no stream carries, e.g. a heat loss"
+                if gap > 0
+                else "enter as heat that no stream carries"
+            )
+            logger.warning(
+                f"The energy balance of electrolyser {block_name} does not close: {supplied / 1e6:.3f} MW are supplied, "
+                f"but the enthalpy of its streams rises by {rise / 1e6:.3f} MW, so {abs(gap) / 1e6:.3f} MW {way}."
+            )
+
     def assign_generic_connectors(self, block_name, component_type, aspen, connections_data, connector_mappings):
         """
         Generic function for components with predefined connector mappings.
@@ -1049,8 +1379,7 @@ class AspenModelParser:
             changed = True
         if changed:
             logger.info("Running the model again at the ambient state passed to the parser.")
-            self.aspen.SuppressDialogs = 1
-            self.aspen.Engine.Run2()
+            self.run_engine()
 
     def parse_ambient_conditions(self):
         """

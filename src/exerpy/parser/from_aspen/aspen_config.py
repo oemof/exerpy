@@ -11,6 +11,7 @@ grouped_components = {
     "Splitter": ["FSplit"],
     "Generator": ["Gen"],
     "Motor": ["Motor"],
+    "FlashTank": ["Flash2"],
 }
 """
 This is the mapping of component groups to their respective component IDs:
@@ -25,8 +26,10 @@ This is the mapping of component groups to their respective component IDs:
     - "Mixer": ['Mixer'],
     - "Splitter": ['FSplit'],
     - "Generator": ['Gen'],
-    - "Motor": ['Motor']
+    - "Motor": ['Motor'],
+    - "FlashTank": ['Flash2']
 
+A reactor or hierarchy block that splits water into hydrogen and oxygen becomes an "Electrolyser".
 """
 
 connector_mappings = {
@@ -70,5 +73,9 @@ connector_mappings = {
     # Following components need extra functions because they have multiple inputs/outputs:
     # Splitter,
     # Combustion Chamber,
-    # Deaerator
+    # Flash2,
+    # Electrolyser
 }
+
+# Aspen block types that may model an electrolyser, recognized by the water they split.
+electrolyser_block_types = ("Hierarchy", "RStoic", "RGibbs", "RYield", "REquil")

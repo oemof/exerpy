@@ -778,8 +778,13 @@ def test_parse_model_integration(dummy_convert_to_SI, split):
     parser = AspenModelParser("dummy_model.apw", split_physical_exergy=split)
     parser.aspen = dummy_aspen
 
-    with patch.object(AspenModelParser, "split_physical_exergy_of_streams") as split_streams:
+    with (
+        patch.object(AspenModelParser, "prepare_model") as prepare,
+        patch.object(AspenModelParser, "split_physical_exergy_of_streams") as split_streams,
+    ):
         parser.parse_model()
+
+    assert prepare.called
 
     assert split_streams.called == split
 
@@ -852,6 +857,15 @@ class DummyRows(DummyCollection):
 
     def Item(self, index):
         return self[index]
+
+    def RowCount(self, dimension):
+        return len(self)
+
+    def RemoveRow(self, dimension, index):
+        del self[index]
+
+    def Remove(self, name):
+        self[:] = [node for node in self if node.Name != name]
 
 
 class DummyModel:
@@ -1005,6 +1019,159 @@ def test_split_physical_exergy_wrong_temperature(caplog):
     assert "instead of Tamb" in caplog.text
 
 
+def test_streams_without_results(dummy_convert_to_SI):
+    """
+    Test that a power stream and a material stream that Aspen has no result for get no energy flow, without error.
+    """
+    streams = DummyNode("Streams")
+    streams.Elements = DummyCollection([DummyNode("W1"), DummyNode("S1")])
+    nodes = {
+        r"\Data\Streams": streams,
+        r"\Data\Streams\W1\Input\WORK": DummyNode("WORK"),
+        r"\Data\Streams\W1\Output\POWER_OUT": DummyNode("POWER_OUT", None, "W"),
+        r"\Data\Streams\S1\Output\HMX_FLOW\MIXED": DummyNode("HMX_FLOW", None, "W"),
+    }
+    parser = AspenModelParser("dummy_model.bkp")
+    parser.aspen = DummyAspen(DummyTree(nodes))
+
+    parser.parse_streams()
+
+    assert parser.connections_data["W1"]["energy_flow"] is None
+    assert parser.connections_data["S1"]["energy_flow"] is None
+
+
+PROP_SETS = r"\Data\Properties\Prop-Sets"
+REPORT = r"\Data\Setup\Main\Input\PROPERTIES"
+EXERGYMS_S1 = r"\Data\Streams\S1\Output\STRM_UPP\EXERGYMS\MIXED\TOTAL"
+
+
+class ReportModel:
+    """
+    Aspen model with prop-sets, a stream report, user properties and linker options. Its engine reports the exergy
+    EXERGYMS of stream S1 if a prop-set in the stream report holds it and ``exergy`` is True.
+    """
+
+    def __init__(self, prop_sets, report, user_props=(), linker="", exergy=True):
+        folder = DummyNode("Prop-Sets")
+        folder.Elements = DummyRows(DummyNode(name) for name in prop_sets)
+        self.nodes = {PROP_SETS: folder}
+        for name, props in prop_sets.items():
+            self.nodes[rf"{PROP_SETS}\{name}\Input\UNITS"] = DummyNode("UNITS")
+            self.nodes[rf"{PROP_SETS}\{name}\Input\UNITS"].Elements = DummyRows(DummyNode(p) for p in props)
+        self.nodes[REPORT] = DummyNode("PROPERTIES")
+        self.nodes[REPORT].Elements = DummyRows(DummyNode("", name) for name in report)
+        self.nodes[r"\Data\Properties\Advanced\User-Property"] = DummyNode("User-Property")
+        self.nodes[r"\Data\Properties\Advanced\User-Property"].Elements = DummyRows(DummyNode(n) for n in user_props)
+        self.nodes[r"\Data\Streams"] = DummyNode("Streams")
+        self.nodes[r"\Data\Streams"].Elements = DummyCollection([DummyNode("S1")])
+        self.linker = linker
+        self.exergy = exergy
+        self.runs = 0
+        self.Tree = self
+        self.Engine = self
+
+    def FindNode(self, path):
+        added = path.startswith(PROP_SETS + "\\") and path.endswith(r"\Input\UNITS")
+        if path not in self.nodes and added and path.split("\\")[4] in self.prop_set_names():
+            self.nodes[path] = DummyNode("UNITS")
+            self.nodes[path].Elements = DummyRows()
+        return self.nodes.get(path)
+
+    def prop_set_names(self):
+        return [node.Name for node in self.nodes[PROP_SETS].Elements]
+
+    def reported_properties(self):
+        return [
+            prop.Name
+            for row in self.nodes[REPORT].Elements
+            for prop in self.FindNode(rf"{PROP_SETS}\{row.Value}\Input\UNITS").Elements
+        ]
+
+    def EngineFilesSettings(self, index):
+        return self.linker
+
+    def SetEngineFilesSettings(self, index, value):
+        self.linker = value
+
+    def Run2(self):
+        self.runs += 1
+        if self.exergy and "EXERGYMS" in self.reported_properties():
+            self.nodes[EXERGYMS_S1] = DummyNode("TOTAL", 1e3, "J/kg")
+
+
+def test_prepare_model_makes_the_model_report_exergy(caplog):
+    """
+    Test that the user properties go with the prop-sets that use them, a linker option to a missing file is
+    cleared, the stream report gets EXERGYMS, and the model runs once.
+    """
+    model = ReportModel(
+        {"EXERGY": ["ECH", "EME"], "GMX": ["GMX"]},
+        ["EXERGY", "GMX"],
+        user_props=["ECH", "EME"],
+        linker=r"Z:\missing\exergy.opt",
+    )
+    parser = AspenModelParser("dummy_model.bkp")
+    parser.aspen = model
+
+    parser.prepare_model()
+
+    assert model.nodes[r"\Data\Properties\Advanced\User-Property"].Elements == []
+    assert model.prop_set_names() == ["GMX", "EXPYEX1"]
+    assert [row.Value for row in model.nodes[REPORT].Elements] == ["GMX", "EXPYEX1"]
+    assert model.reported_properties() == ["GMX", "EXERGYMS"]
+    assert model.linker == ""
+    assert model.runs == 1
+    assert parser.has_exergy_results()
+    assert "user properties ECH, EME" in caplog.text
+    assert "prop-sets EXERGY that use them" in caplog.text
+    assert r"Z:\missing\exergy.opt, which does not exist" in caplog.text
+
+
+def test_prepare_model_keeps_a_model_that_reports_exergy(tmp_path, caplog):
+    """
+    Test that a model that reports EXERGYMS, has no user properties and links an existing file stays as it is.
+    """
+    linker = tmp_path / "routines.opt"
+    linker.write_text("")
+    model = ReportModel({"EX": ["EXERGYMS"]}, ["EX"], linker=str(linker))
+    parser = AspenModelParser("dummy_model.bkp")
+    parser.aspen = model
+
+    parser.prepare_model()
+
+    assert model.runs == 0
+    assert model.linker == str(linker)
+    assert model.prop_set_names() == ["EX"]
+    assert caplog.text == ""
+
+
+def test_prepare_model_without_exergy_after_the_run_raises():
+    """
+    Test that a run that leaves the streams without exergy, e.g. a failing run, raises an error.
+    """
+    model = ReportModel({"GMX": ["GMX"]}, ["GMX"], exergy=False)
+    parser = AspenModelParser("dummy_model.bkp")
+    parser.aspen = model
+
+    with pytest.raises(RuntimeError, match="returned no exergy"):
+        parser.prepare_model()
+    assert model.runs == 1
+
+
+def test_split_physical_exergy_without_results(caplog):
+    """
+    Test that a run that returns no analysis results gives one warning, not one per stream.
+    """
+    parser, model = split_model()
+    model.Run2 = Mock()
+
+    parser.split_physical_exergy_of_streams()
+
+    assert "e_T" not in parser.connections_data["S1"]
+    assert caplog.text.count("could not be split: Aspen Plus returned no results") == 1
+    assert "No thermal and mechanical exergy for stream" not in caplog.text
+
+
 def test_split_physical_exergy_engine_error(caplog):
     """
     Test that a failing engine run leaves the streams without split and logs the reason.
@@ -1036,3 +1203,203 @@ def test_run_aspen_file_not_found(tmp_path):
     """
     with patch("os.path.exists", return_value=False), pytest.raises(FileNotFoundError, match="Model file not found"):
         run_aspen("nonexistent.apw", str(tmp_path / "output.json"))
+
+
+# --- Flash2, electrolysers and machines without work stream ---
+
+
+def one_block_parser(block, block_type, ports, streams, nodes=None):
+    """Parser of a model with one block whose ports {label: [stream names]} hold ``streams``."""
+    node = DummyBlockNode(block, None, block_type)
+    blocks = DummyNode("Blocks")
+    blocks.Elements = DummyCollection([node])
+    ports_node = DummyNode("Ports")
+    nodes = {
+        r"\Data\Blocks": blocks,
+        rf"\Data\Blocks\{block}": node,
+        rf"\Data\Blocks\{block}\Ports": ports_node,
+        **(nodes or {}),
+    }
+    connections = {}
+    for label, names in ports.items():
+        port = DummyNode(label)
+        port.Elements = DummyCollection([DummyNode(name) for name in names])
+        ports_node.Elements.append(port)
+        nodes[rf"\Data\Blocks\{block}\Ports\{label}"] = port
+        end = "target" if "(IN)" in label else "source"
+        for name in names:
+            connections[name] = {
+                "name": name,
+                "source_component": None,
+                "source_connector": None,
+                "target_component": None,
+                "target_connector": None,
+                **streams[name],
+                f"{end}_component": block,
+            }
+    parser = AspenModelParser("dummy.apw")
+    parser.aspen = DummyAspen(DummyTree(nodes))
+    parser.connections_data = connections
+    return parser
+
+
+FLASH_STREAMS = {name: {"kind": "material", "m": 1.0} for name in ("feed", "vapour", "liquid")}
+FLASH_PORTS = {"F(IN)": ["feed"], "V(OUT)": ["vapour"], "L(OUT)": ["liquid"]}
+
+
+def test_flash2_becomes_flash_tank():
+    """The feed enters on 0, the vapour leaves on 0 and the liquid on 1."""
+    parser = one_block_parser("SEP", "Flash2", FLASH_PORTS, FLASH_STREAMS)
+    parser.parse_blocks()
+
+    assert "SEP" in parser.components_data["FlashTank"]
+    conns = parser.connections_data
+    assert (conns["feed"]["target_connector"], conns["vapour"]["source_connector"]) == (0, 0)
+    assert conns["liquid"]["source_connector"] == 1
+
+
+def test_flash2_heat_duty_warns(caplog):
+    duty = {r"\Data\Blocks\SEP\Output\QCALC": DummyNode("QCALC", -50000.0, "W")}
+    parser = one_block_parser("SEP", "Flash2", FLASH_PORTS, FLASH_STREAMS, duty)
+    parser.parse_blocks()
+    assert "Flash2 block SEP has a heat duty of -50.0 kW" in caplog.text
+
+
+# Molar flows in mol/s of a solid oxide stack: 80 mol/s of water split, the oxygen joins the sweep air.
+SOEL_STREAMS = {
+    "cat_in": {"kind": "material", "n": 100.0, "molar_composition": {"H2O": 0.9, "H2": 0.1}},
+    "an_in": {"kind": "material", "n": 50.0, "molar_composition": {"O2": 0.21, "N2": 0.79}},
+    "cat_out": {"kind": "material", "n": 100.0, "molar_composition": {"H2O": 0.1, "H2": 0.9}},
+    "an_out": {"kind": "material", "n": 90.0, "molar_composition": {"O2": 50.5 / 90, "N2": 39.5 / 90}},
+    "DH": {"kind": "heat", "energy_flow": 1e6},
+}
+SOEL_PORTS = {"CATIN(IN)": ["cat_in"], "ANIN(IN)": ["an_in"], "CATOUT(OUT)": ["cat_out"], "ANOUT(OUT)": ["an_out"]}
+
+
+@pytest.mark.parametrize("block_type", ["Hierarchy", "RStoic"])
+def test_water_splitting_block_becomes_electrolyser(block_type):
+    """The heat stream that brings the reaction enthalpy into the stack becomes its electric power."""
+    duty = {r"\Data\Streams\DH\Output\QCALC": DummyNode("QCALC", -1000.0, "kW")}
+    parser = one_block_parser("STACK", block_type, {**SOEL_PORTS, "DH(OUT)": ["DH"]}, SOEL_STREAMS, duty)
+    parser.parse_blocks()
+
+    assert "STACK" in parser.components_data["Electrolyser"]
+    conns = parser.connections_data
+    connectors = [conns[n]["target_connector"] for n in ("cat_in", "an_in")]
+    connectors += [conns[n]["source_connector"] for n in ("cat_out", "an_out")]
+    assert connectors == [0, 1, 0, 1]
+    assert conns["DH"]["kind"] == "power"
+    assert (conns["DH"]["source_component"], conns["DH"]["target_component"]) == (None, "STACK")
+    assert conns["DH"]["target_connector"] == 2
+
+
+def test_electrolyser_heat_given_off_stays_heat():
+    duty = {r"\Data\Streams\DH\Output\QCALC": DummyNode("QCALC", 1000.0, "kW")}
+    parser = one_block_parser("STACK", "Hierarchy", {**SOEL_PORTS, "DH(OUT)": ["DH"]}, SOEL_STREAMS, duty)
+    parser.parse_blocks()
+
+    dh = parser.connections_data["DH"]
+    assert (dh["kind"], dh["source_component"], dh["source_connector"]) == ("heat", "STACK", 2)
+
+
+def test_electrolyser_heat_taken_as_power_warns(caplog):
+    """Without a work stream the heat into the stack is its power, valid only for a stack without heat exchange."""
+    duty = {r"\Data\Streams\DH\Output\QCALC": DummyNode("QCALC", -1000.0, "kW")}
+    parser = one_block_parser("STACK", "Hierarchy", {**SOEL_PORTS, "DH(OUT)": ["DH"]}, SOEL_STREAMS, duty)
+    parser.parse_blocks()
+    assert parser.connections_data["DH"]["kind"] == "power"
+    assert "has no work stream, so the heat stream DH" in caplog.text
+
+
+def test_electrolyser_work_stream_is_its_power(caplog):
+    """A work stream into the stack is its electric power; the heat stream then stays heat."""
+    streams = {**SOEL_STREAMS, "W": {"kind": "power", "energy_flow": 1.2e6}}
+    duty = {r"\Data\Streams\DH\Output\QCALC": DummyNode("QCALC", -1000.0, "kW")}
+    ports = {**SOEL_PORTS, "DH(OUT)": ["DH"], "W(IN)": ["W"]}
+    parser = one_block_parser("STACK", "Hierarchy", ports, streams, duty)
+    parser.parse_blocks()
+
+    conns = parser.connections_data
+    assert (conns["W"]["kind"], conns["W"]["target_component"], conns["W"]["target_connector"]) == ("power", "STACK", 3)
+    assert (conns["DH"]["kind"], conns["DH"]["target_component"], conns["DH"]["target_connector"]) == (
+        "heat",
+        "STACK",
+        2,
+    )
+    assert "has no work stream" not in caplog.text
+
+
+def _stack(h_out, heat_out=0.0):
+    """Connections of a stack with 1 kg/s in at h = 0, 1 kg/s out at h_out, 1 MW of power and some heat given off."""
+    conns = {
+        "in": {"kind": "material", "m": 1.0, "h": 0.0, "target_component": "STACK", "source_component": None},
+        "out": {"kind": "material", "m": 1.0, "h": h_out, "source_component": "STACK", "target_component": None},
+        "W": {"kind": "power", "energy_flow": 1e6, "target_component": "STACK", "source_component": None},
+        "Q": {"kind": "heat", "energy_flow": heat_out, "source_component": "STACK", "target_component": None},
+    }
+    return list(conns), conns
+
+
+@pytest.mark.parametrize("h_out, heat_out", [(1e6, 0.0), (0.9e6, 0.1e6)], ids=["adiabatic", "heat_stream"])
+def test_electrolyser_energy_balance_closes(caplog, h_out, heat_out):
+    names, conns = _stack(h_out, heat_out)
+    AspenModelParser.check_electrolyser_energy_balance("STACK", names, conns)
+    assert "does not close" not in caplog.text
+
+
+def test_electrolyser_energy_balance_shows_heat_loss(caplog):
+    """1 MW of power raises the enthalpy by 0.9 MW only, so 0.1 MW leave as heat that no stream carries."""
+    names, conns = _stack(0.9e6)
+    AspenModelParser.check_electrolyser_energy_balance("STACK", names, conns)
+    assert "0.100 MW leave as heat that no stream carries" in caplog.text
+
+
+def test_combustion_splits_no_water():
+    """A combustion consumes oxygen, so its RStoic stays a combustion chamber."""
+    streams = {
+        "air": {"kind": "material", "n": 10.0, "molar_composition": {"O2": 0.21, "N2": 0.79}},
+        "fuel": {"kind": "material", "n": 1.0, "molar_composition": {"CH4": 1.0}},
+        "gas": {
+            "kind": "material",
+            "n": 11.0,
+            "molar_composition": {"O2": 0.1 / 11, "N2": 7.9 / 11, "CO2": 1 / 11, "H2O": 2 / 11},
+        },
+    }
+    parser = one_block_parser("CC", "RStoic", {"F(IN)": ["air", "fuel"], "P(OUT)": ["gas"]}, streams)
+    assert not parser.splits_water("CC")
+    parser.parse_blocks()
+    assert "CC" in parser.components_data["CombustionChamber"]
+
+
+def test_missing_shaft_power_is_added():
+    """A compressor takes its brake power in on connector 1, a turbine releases it; a work stream stays."""
+    parser = AspenModelParser("dummy.apw")
+    parser.components_data = {"Compressor": {"C1": {"P": 1000.0}}, "Turbine": {"T1": {"P": 2000.0}, "T2": {"P": 5.0}}}
+    parser.connections_data = {"W2": {"kind": "power", "source_component": "T2", "target_component": None}}
+    parser.add_missing_shaft_power()
+
+    conns = parser.connections_data
+    assert (conns["C1_POWER"]["target_component"], conns["C1_POWER"]["target_connector"]) == ("C1", 1)
+    assert (conns["T1_POWER"]["source_component"], conns["T1_POWER"]["source_connector"]) == ("T1", 1)
+    assert conns["T1_POWER"]["energy_flow"] == 2000.0
+    assert "T2_POWER" not in conns
+
+
+@pytest.mark.parametrize("Q, ends", [(500.0, (None, "H1")), (-500.0, ("H1", None))])
+def test_heater_heat_follows_its_duty(dummy_convert_to_SI, Q, ends):
+    """The heat stream of a Heater enters it where the Heater takes heat in, and leaves it otherwise."""
+    block = DummyBlockNode("H1", "HEATER", "Heater")
+    blocks = DummyNode("Blocks")
+    blocks.Elements = DummyCollection([block])
+    nodes = {
+        r"\Data\Blocks": blocks,
+        r"\Data\Blocks\H1": block,
+        r"\Data\Blocks\H1\Output\QNET": DummyNode("QNET", Q, "W"),
+    }
+    parser = AspenModelParser("dummy.apw")
+    parser.aspen = DummyAspen(DummyTree(nodes))
+    parser.parse_blocks()
+
+    heat = parser.connections_data["H1_HEAT"]
+    assert (heat["source_component"], heat["target_component"]) == ends
+    assert heat["energy_flow"] == 500.0

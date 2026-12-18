@@ -2412,3 +2412,25 @@ def test_component_balances_hold_after_the_loss_cost_is_charged(exergoecon, vali
     """The share of the loss cost added to the products does not show up as a residual of their components."""
     exergoecon.run(valid_costs)
     assert all(ok for _, ok in exergoecon.check_cost_balance().values())
+
+
+def test_a_negative_cost_of_fuel_warns(caplog):
+    """Only a clearly negative cost of fuel warns, not round-off, a positive cost or a component without one."""
+    components = {
+        "MIX": SimpleNamespace(C_F=-6.85 / 3600, C_in=2800 / 3600),
+        "HX": SimpleNamespace(C_F=10 / 3600, C_in=2800 / 3600),
+        "ROUND": SimpleNamespace(C_F=-1e-10, C_in=2800 / 3600),
+        "SPLIT": SimpleNamespace(C_F=np.nan),
+        "CC": SimpleNamespace(),
+    }
+    fake = SimpleNamespace(exergy_analysis=SimpleNamespace(components=components), currency="EUR")
+    with caplog.at_level(logging.WARNING):
+        ExergoeconomicAnalysis._warn_negative_fuel_cost(fake)
+    assert "Component 'MIX' has a negative cost of fuel, C_F = -6.85 EUR/h" in caplog.text
+    assert caplog.text.count("negative cost of fuel") == 1
+
+
+def test_a_plant_without_negative_fuel_costs_does_not_warn(exergoecon, valid_costs, caplog):
+    with caplog.at_level(logging.WARNING):
+        exergoecon.run(valid_costs)
+    assert "negative cost of fuel" not in caplog.text

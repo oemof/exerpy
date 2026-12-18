@@ -2169,6 +2169,7 @@ class ExergoeconomicAnalysis:
 
         # Check cost balances before loss attribution (Step 6) modifies C_TOT values
         self.check_cost_balance()
+        self._warn_negative_fuel_cost()
 
         # Step 6: Distribute the cost of loss streams to the product streams, in proportion to their net
         # exergy (Bejan et al. 1996, Example 8.1). The cost of a loss stream stays in the table for display.
@@ -2341,7 +2342,27 @@ class ExergoeconomicAnalysis:
                     queue.append(out)
         return reached
 
-    def check_cost_balance(self, tol=1e-6):
+    def _warn_negative_fuel_cost(self):
+        """Warn about components whose cost of fuel is negative, since their cost indicators lose their meaning.
+
+        The auxiliary equations of a component can value the exergy leaving it higher than the same exergy
+        cost when it entered, for example a mixer of streams of different composition. The cost balance then
+        takes the difference from the fuel, which can turn negative.
+        """
+        for name, comp in self.exergy_analysis.components.items():
+            C_F = getattr(comp, "C_F", None)
+            if not isinstance(C_F, (int, float)) or not np.isfinite(C_F):
+                continue
+            # The relative part ignores round-off against the cost flowing through the component.
+            if C_F + 1e-9 + 1e-6 * abs(getattr(comp, "C_in", 0) or 0) < 0:
+                logger.warning(
+                    f"Component '{name}' has a negative cost of fuel, C_F = {C_F * 3600:.2f} {self.currency}/h, "
+                    "so its c_F, c_P, C_D, f and r are not meaningful. The auxiliary cost equations value the "
+                    "exergy leaving it higher than the same exergy cost when it entered, as can happen in a mixer "
+                    "of streams of different composition."
+                )
+
+    def check_cost_balance(self, tol=1e-6, rel_tol=1e-6):
         """
         Check the exergoeconomic cost balance for each component.
 

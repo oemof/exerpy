@@ -714,6 +714,14 @@ class TestCheckCostBalance:
         for name, (residual, is_balanced) in balances.items():
             assert is_balanced
 
+    def test_check_cost_balance_relative_tolerance(self, exergoecon, valid_costs):
+        """A residual within the relative tolerance, e.g. round-off of simulation data, passes."""
+        exergoecon.run(valid_costs)
+        name, comp = next((n, c) for n, c in exergoecon.components.items() if not isinstance(c, CycleCloser))
+        comp.Z_costs += 1e-7 * max(abs(comp.C_in), abs(comp.C_out))
+        assert exergoecon.check_cost_balance(tol=0.0)[name][1]
+        assert not exergoecon.check_cost_balance(tol=0.0, rel_tol=0.0)[name][1]
+
     def test_check_cost_balance_skips_cyclecloser(self, exergoecon, valid_costs):
         """CycleCloser excluded from checks."""
         exergoecon.run(valid_costs)

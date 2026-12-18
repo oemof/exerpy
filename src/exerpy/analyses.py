@@ -2247,8 +2247,9 @@ class ExergoeconomicAnalysis:
             "C_D": float(C_D_total),
         }
 
-        # Check cost balance and raise error if violated
-        if abs(self.system_costs["C_P"] - self.system_costs["C_F"] - self.system_costs["Z"]) > 1e-4:
+        # Check cost balance and raise error if violated; the relative part allows for the round-off of simulation data.
+        residual = self.system_costs["C_P"] - self.system_costs["C_F"] - self.system_costs["Z"]
+        if abs(residual) > 1e-4 + 1e-6 * abs(self.system_costs["C_P"]):
             raise ValueError(
                 f"Exergoeconomic cost balance of the entire system is not satisfied: \n"
                 f"C_P = {self.system_costs['C_P']:.3f} and is not equal to \n"
@@ -2373,14 +2374,17 @@ class ExergoeconomicAnalysis:
         Parameters
         ----------
         tol : float, optional
-            Numerical tolerance for balance check (default is 1e-6).
+            Absolute tolerance in currency/s (default is 1e-6).
+        rel_tol : float, optional
+            Tolerance relative to the larger of the cost entering and leaving the component, for the round-off
+            of simulation data (default is 1e-6).
 
         Returns
         -------
         dict
             Mapping from component name to tuple (balance, is_balanced),
             where balance is the residual and is_balanced is True if
-            abs(balance) <= tol.
+            abs(balance) <= tol + rel_tol * max(abs(C_in), abs(C_out)).
         """
         from .components.helpers.cycle_closer import CycleCloser
 
@@ -2417,7 +2421,7 @@ class ExergoeconomicAnalysis:
             # in leaves it.
             c_stored = getattr(comp, "C_stored_flow", 0)
             balance = inlet_sum - outlet_sum + z_cost + z_diss - c_diff + c_stored
-            balances[name] = (balance, abs(balance) <= tol)
+            balances[name] = (balance, abs(balance) <= tol + rel_tol * max(abs(inlet_sum), abs(outlet_sum)))
 
         all_ok = all(flag for _, flag in balances.values())
         if all_ok:

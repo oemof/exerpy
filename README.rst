@@ -132,9 +132,8 @@ following BibTeX entry:
 .. code::
 
     @software{ExerPy,
-         author = {Tomasinelli, Sergio and Witte, Francesco and Müller, Robert},
+         author = {Tomasinelli, Sergio and Witte, Francesco and Müller, Robert and Petrakopoulou, Fontina},
          title = {{ExerPy}: Exergy Analysis in Python},
-         note = {Conception and project direction: Prof. Dr.-Ing. Fontina Petrakopoulou},
          url = {https://github.com/oemof/exerpy},
          version = {0.2.2},
          year = {2026}
